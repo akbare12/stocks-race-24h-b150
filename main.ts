@@ -5,6 +5,10 @@ const RESERVE = 42n * MIC;
 const BUY_SLIP = 60;
 const SELL_SLIP = 120;
 const MAX_ORDERS = 16;
+const BREAKOUT_BPS = 17n;
+const MOMENTUM_BPS = 28n;
+const TAKE_PROFIT_BPS = 97n;
+const STOP_LOSS_BPS = -61n;
 
 type SleeveState = 'idle' | 'buyPending' | 'held' | 'sellPending' | 'done';
 interface Leg {
@@ -123,7 +127,7 @@ await runBars({
     for (const leg of [...legs]) {
       if (leg.status !== 'held' || nvdaClose === null || leg.entryPrice <= 0n) continue;
       const gainBps = ((nvdaClose - leg.entryPrice) * 10_000n) / leg.entryPrice;
-      if (gainBps >= 97n || gainBps <= -61n || bar - leg.entryBar >= 88) {
+      if (gainBps >= TAKE_PROFIT_BPS || gainBps <= STOP_LOSS_BPS || bar - leg.entryBar >= 88) {
         if (pushSell('NVDAX', leg.qty, 'breakoutSell', leg.id)) leg.status = 'sellPending';
       }
     }
@@ -157,8 +161,8 @@ await runBars({
       let max64 = prev64[0]!;
       for (const c of prev64) if (c > max64) max64 = c;
       const momBase = closes[closes.length - 21]!;
-      const breaksOut = nvdaClose * 10_000n >= max64 * 10_017n;
-      const momentum = nvdaClose * 10_000n >= momBase * 10_028n;
+      const breaksOut = nvdaClose * 10_000n >= max64 * (10_000n + BREAKOUT_BPS);
+      const momentum = nvdaClose * 10_000n >= momBase * (10_000n + MOMENTUM_BPS);
       if (breaksOut && momentum) {
         const leg: Leg = {
           id: `leg-${bar}-${counter + 1}`,
